@@ -31,6 +31,7 @@ const online = {
 };
 
 const SALAS_KEY = 'impostor-salas';
+const SESION_KEY = 'impostor-sesion';
 const SEIS_HORAS = 6 * 60 * 60 * 1000;
 
 // Lógica pura de la votación. No depende de Firebase, así que se puede probar sola.
@@ -142,6 +143,7 @@ function tono(freq, dur, tipo, vol, espera) {
 }
 
 function sonar(nombre) {
+    if (localStorage.getItem('impostor-mudo') === '1') return;
     if (nombre === 'expulsion') {
         tono(220, 0.3, 'sawtooth', 0.1, 0);
         tono(180, 0.3, 'sawtooth', 0.1, 0.3);
@@ -206,6 +208,7 @@ async function unirseSala(code, nombre) {
 }
 
 function attachRoom(code) {
+    sessionStorage.setItem(SESION_KEY, JSON.stringify({ code, name: online.name }));
     stopOnline();
     online.code = code;
     online.roomRef = online.db.ref('rooms/' + code);
@@ -273,6 +276,7 @@ function stopOnline() {
 }
 
 function leaveOnline() {
+    sessionStorage.removeItem(SESION_KEY);
     stopOnline();
     $('#onlineEntry').classList.remove('hidden');
     $('#onlineRoom').classList.add('hidden');
@@ -282,6 +286,7 @@ function leaveOnline() {
 
 function onRoom(room) {
     if (!room) {
+        sessionStorage.removeItem(SESION_KEY);
         alert('La sala se cerró.');
         leaveOnline();
         return;
@@ -518,7 +523,7 @@ function renderOnline() {
         const progreso = `<p class="muted">Confirmaron ${confirmados} de ${vivos.length}</p>`;
 
         if (!alive[me]) {
-            html = `<p>Estás eliminado. Esperá a que termine la votación.</p>${progreso}`;
+            html = `<p>Ya no estás en la partida. Esperá a que termine la votación.</p>${progreso}`;
         } else if (mio && mio.confirmed) {
             html = `<p><strong>Voto confirmado ✅</strong></p><p class="muted">No se puede cambiar. Esperando a los demás…</p>${progreso}`;
         } else {
@@ -546,11 +551,11 @@ function renderOnline() {
         }
         let titulo;
         if (!res.accused) {
-            titulo = '<div class="big">Nadie fue expulsado</div>';
+            titulo = '<div class="big">No expulsaron a nadie</div>';
         } else {
             const clase = res.wasImpostor ? 'impostor-reveal' : '';
             const veredicto = res.wasImpostor ? 'Era el IMPOSTOR.' : 'No era el impostor.';
-            titulo = `<div class="notice expulsion-anim ${clase}"><div class="big">${escapeHtml(res.accusedName || '')} fue expulsado</div><p>${veredicto}</p></div>`;
+            titulo = `<div class="notice expulsion-anim ${clase}"><div class="big">El grupo expulsó a ${escapeHtml(res.accusedName || '')}</div><p>${veredicto}</p></div>`;
         }
         let fin = '';
         if (res.outcome === 'crew') fin = '<p><strong>🏆 Ganan los tripulantes</strong></p>';
@@ -628,6 +633,24 @@ async function runOnline(fn) {
     }
 }
 
+// Si la página se recarga, vuelve a entrar sola a la sala de esta pestaña.
+async function reconectarSiCorresponde() {
+    let guardado = null;
+    try { guardado = JSON.parse(sessionStorage.getItem(SESION_KEY) || 'null'); } catch (e) { guardado = null; }
+    if (!guardado || !onlineConfigured()) return;
+    try {
+        await initOnline();
+        const room = (await online.db.ref('rooms/' + guardado.code).once('value')).val();
+        if (!room || !room.players || !room.players[online.uid]) {
+            sessionStorage.removeItem(SESION_KEY);
+            return;
+        }
+        online.name = guardado.name || '';
+        show('#screen-online');
+        attachRoom(guardado.code);
+    } catch (e) { /* sin conexión: el jugador vuelve a entrar con el código */ }
+}
+
 setInterval(() => {
     const r = online.room;
     if (!r || r.phase !== 'discuss' || !r.timerEnd) return;
@@ -641,3 +664,4 @@ setInterval(() => {
 }, 1000);
 
 bindOnline();
+reconectarSiCorresponde();

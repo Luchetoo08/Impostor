@@ -35,6 +35,8 @@ const state = {
     revealStep: 0,
     revealed: false,
     selectedAccused: null,
+    scores: {},             // victorias por jugador (modo local)
+    roundImpostors: [],     // índices de los impostores de la ronda actual
 };
 
 // ====== Helpers ======
@@ -83,6 +85,7 @@ function renderPlayers() {
 
         wrap.appendChild(el);
     });
+    renderLocalScores();
 }
 
 // ====== Drag & Drop Logic ======
@@ -263,6 +266,7 @@ function startRound() {
         chosen.add(randInt(state.players.length));
     }
     state.impostorIdxs = Array.from(chosen);
+    state.roundImpostors = [...state.impostorIdxs];
     // [FIX] Initialize liveImpostorCount
     state.liveImpostorCount = state.impostorIdxs.length;
 
@@ -306,6 +310,7 @@ function nextReveal() {
 }
 
 function beginVoting() {
+    detenerTimerLocal();
     state.selectedAccused = null;
     show('#screen-vote');
     renderVote();
@@ -345,6 +350,52 @@ function confirmVote() {
     showResultsAfterVote(accused, wasImpostor);
 }
 
+// ----- Marcador del modo local -----
+function registrarMarcadorLocal(outcome) {
+    if (!outcome) return;
+    const impostores = state.roundImpostors || [];
+    const ganadores = outcome === 'crew'
+        ? state.players.filter((_, i) => !impostores.includes(i))
+        : impostores.map(i => state.players[i]);
+    ganadores.forEach(n => { if (n) state.scores[n] = (state.scores[n] || 0) + 1; });
+    renderLocalScores();
+}
+
+function renderLocalScores() {
+    const box = document.getElementById('localScores');
+    if (!box) return;
+    box.innerHTML = Object.keys(state.scores)
+        .filter(n => state.players.includes(n))
+        .map(n => `<span class="chip">${escapeHtml(n)}: ${state.scores[n]} 🏆</span>`).join(' ');
+}
+
+// ----- Temporizador de discusión (modo local) -----
+let localTimerId = null;
+
+function iniciarTimerLocal() {
+    if (localTimerId) clearInterval(localTimerId);
+    const fin = Date.now() + 120000;
+    const el = document.getElementById('localTimer');
+    const tick = () => {
+        const restante = fin - Date.now();
+        if (el) el.textContent = formatearTiempo(restante);
+        if (restante <= 0) {
+            clearInterval(localTimerId);
+            localTimerId = null;
+            if (typeof sonar === 'function') sonar('fin');
+        }
+    };
+    tick();
+    localTimerId = setInterval(tick, 1000);
+}
+
+function detenerTimerLocal() {
+    if (localTimerId) clearInterval(localTimerId);
+    localTimerId = null;
+    const el = document.getElementById('localTimer');
+    if (el) el.textContent = '';
+}
+
 function showResultsAfterVote(accused, wasImpostor) {
     const playersLeft = state.alive.filter(Boolean).length;
     // [FIX] Use liveImpostorCount
@@ -359,6 +410,7 @@ function showResultsAfterVote(accused, wasImpostor) {
         outcome = 'impostors';
     }
 
+    registrarMarcadorLocal(outcome);
     const verdict = accused == null
         ? '⏸️ Decidieron no eliminar a nadie'
         : (wasImpostor ? '✅ Era el IMPOSTOR' : '❌ No era el impostor');
@@ -593,6 +645,7 @@ $('#btnShow').addEventListener('click', () => {
 });
 
 $('#btnNext').addEventListener('click', nextReveal);
+$('#btnLocalTimer').addEventListener('click', iniciarTimerLocal);
 $('#goVote').addEventListener('click', beginVoting);
 $('#confirmVote').addEventListener('click', confirmVote);
 $('#skipVote').addEventListener('click', () => { showResultsAfterVote(null, false); });
@@ -614,6 +667,17 @@ document.getElementById('btnFilterEspeciales').addEventListener('click', () => f
 document.getElementById('btnFilterEpicas').addEventListener('click', () => filterCardsByRareza('Épica'));
 document.getElementById('btnFilterLegendarias').addEventListener('click', () => filterCardsByRareza('Legendaria'));
 document.getElementById('btnFilterCampeones').addEventListener('click', () => filterCardsByRareza('Campeón'));
+
+// ----- Botón de silencio -----
+function actualizarBotonSonido() {
+    const b = document.getElementById('btnSound');
+    if (b) b.textContent = localStorage.getItem('impostor-mudo') === '1' ? '🔇 Sonido' : '🔊 Sonido';
+}
+$('#btnSound').addEventListener('click', () => {
+    localStorage.setItem('impostor-mudo', localStorage.getItem('impostor-mudo') === '1' ? '0' : '1');
+    actualizarBotonSonido();
+});
+actualizarBotonSonido();
 
 // init
 load();

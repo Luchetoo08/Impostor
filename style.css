@@ -484,3 +484,18 @@ input[type="text"]:focus {
     60% { transform: scale(1.05); opacity: 1; }
     100% { transform: scale(1); }
 }
+
+/* ===== Celulares chicos ===== */
+@media (max-width: 480px) {
+    .container { padding: 14px 10px; }
+    .card .content { padding: 16px; }
+    .btn { min-height: 42px; padding: 10px 12px; font-size: 12px; }
+    .header-actions .btn { flex: 1 1 auto; }
+    .footer-nav { flex-direction: column-reverse; align-items: stretch; }
+    .footer-nav .row { width: 100%; }
+    .footer-nav .row .btn { flex: 1 1 auto; }
+    .grid.auto { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+    .chip { font-size: 11px; padding: 5px 9px; }
+    .big { font-size: clamp(20px, 7vw, 30px); }
+    #cardsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
