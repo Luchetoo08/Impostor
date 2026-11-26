@@ -679,6 +679,27 @@ $('#btnSound').addEventListener('click', () => {
 });
 actualizarBotonSonido();
 
+// ----- Temas de color -----
+const TEMAS = ["rojo", "ambar", "azul", "verde", "morado"];
+const NOMBRES_TEMA = { rojo: "Rojo", ambar: "Ámbar", azul: "Azul", verde: "Verde", morado: "Morado" };
+
+function aplicarTema(nombre) {
+    const tema = TEMAS.includes(nombre) ? nombre : "rojo";
+    if (tema === "rojo") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", tema);
+    const b = document.getElementById("btnTheme");
+    if (b) b.textContent = "🎨 " + NOMBRES_TEMA[tema];
+    return tema;
+}
+
+document.getElementById("btnTheme").addEventListener("click", () => {
+    const actual = localStorage.getItem("impostor-tema") || "rojo";
+    const siguiente = TEMAS[(TEMAS.indexOf(actual) + 1) % TEMAS.length];
+    localStorage.setItem("impostor-tema", siguiente);
+    aplicarTema(siguiente);
+});
+aplicarTema(localStorage.getItem("impostor-tema") || "rojo");
+
 // init
 load();
 renderCategories();
