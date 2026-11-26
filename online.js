@@ -145,15 +145,26 @@ function tono(freq, dur, tipo, vol, espera) {
 function sonar(nombre) {
     if (localStorage.getItem('impostor-mudo') === '1') return;
     if (nombre === 'expulsion') {
-        tono(220, 0.3, 'sawtooth', 0.1, 0);
-        tono(180, 0.3, 'sawtooth', 0.1, 0.3);
-        tono(120, 0.6, 'sawtooth', 0.12, 0.6);
+        // Sonido propio del proyecto; si no se puede reproducir, queda el generado.
+        try {
+            const audio = new Audio('expulsion.mp3');
+            audio.play().catch(() => reproducirRespaldo());
+            return;
+        } catch (e) { /* sigue con el respaldo */ }
+        reproducirRespaldo();
+        return;
     }
     if (nombre === 'fin') {
         tono(523, 0.15, 'square', 0.08, 0);
         tono(659, 0.15, 'square', 0.08, 0.15);
         tono(784, 0.3, 'square', 0.08, 0.3);
     }
+}
+
+function reproducirRespaldo() {
+    tono(220, 0.3, 'sawtooth', 0.1, 0);
+    tono(180, 0.3, 'sawtooth', 0.1, 0.3);
+    tono(120, 0.6, 'sawtooth', 0.12, 0.6);
 }
 
 // ----- Limpieza de salas viejas -----
