@@ -2,9 +2,9 @@
 const wordPools = {
     "Clubes ARG": CLUBES_ARG.map(c => c.nombre),     // local (clubes.js)
     "Clubes Mundo": CLUBES_MUNDO.map(c => c.nombre), // local (clubes.js)
-    "Jugadores ARG": [],    // API
-    "Jugadores Mundo": [],  // API
-    "Clash Royale": [],     // API (cartas)
+    "Jugadores ARG": JUGADORES_ARG.map(j => j.nombre),
+    "Jugadores Mundo": JUGADORES_MUNDO.map(j => j.nombre),
+    "Clash Royale": CARTAS_CLASH.map(c => c.nombre),
     "CESD": [
         "Lucho", "Pedro", "Spalletti", "Luana", "Rulo", "Lucas", "Tiziano", "Fantoche", "Santiago", "Uriel", "Guada", "Uma", "Aileen", "Sofia Storero", "Genaro", "Joaquin", "Bruno Farias", "Ursula", "Camila", "Oriana", "Mariano", "Jorge Flores", "Soledad Rolfo", "Julieta Zaragoza", "Carolina Orellano", "Franco García", "Veronica Schulthess", "Laura Geric", "Cristian Soloa", "Claudia Pedri", "Carolina Companys", "Mariana Menzaghi", "Mariana Rodriguez", "Gala", "Agostina", "Carla", "Montse", "Azul", "Susan", "Gaby Pucheta", "Marcos Gómez", "David Toscano", "Denis Molina", "Gonzalo", "Isabella", "Carro", "Hernan", "Anahi", "Cristian Lujan", "Devoto", "Totoo", "Natan", "Ben 10", "Dasha", "Feli Sosa", "Leche Garcia", "Sofi Acuña", "Marion Raices", "Maximo Diaz", "Mechi Enguerre"
         ],
@@ -145,15 +145,7 @@ function renderCategories() {
         el.className = 'selectable';
         el.dataset.cat = cat;
         let extra;
-        if (
-            cat === "Jugadores ARG" ||
-            cat === "Jugadores Mundo" ||
-            cat === "Clash Royale"
-        ) {
-            extra = 'API';
-        } else {
-            extra = (wordPools[cat].length + " palabras");
-        }
+        extra = wordPools[cat].length + " palabras";
         el.innerHTML = `<strong>${cat}</strong><div class="muted">${extra}</div>`;
         if (state.selectedCategories.has(cat)) el.classList.add('selected');
         box.appendChild(el);
@@ -180,42 +172,6 @@ function updateRoundBanner() {
     banner.classList.remove('hidden');
 }
 
-// ====== APIs ======
-const API_JUG_ARG = "https://691930719ccba073ee9257b2.mockapi.io/jugadoresarg";
-const API_JUG_MUNDO = "https://691930719ccba073ee9257b2.mockapi.io/jugadoresmundo";
-
-const API_COMUNES = "https://6917a7c721a96359486d94bb.mockapi.io/comunes";
-const API_ALTAS = "https://6917a7c721a96359486d94bb.mockapi.io/cartas2";
-
-let cacheJugArg = null;
-let cacheJugMundo = null;
-let allCards = [];
-
-async function ensureJugArg() {
-    if (!cacheJugArg) {
-        const r = await fetch(API_JUG_ARG);
-        cacheJugArg = await r.json();
-    }
-    return cacheJugArg;
-}
-async function ensureJugMundo() {
-    if (!cacheJugMundo) {
-        const r = await fetch(API_JUG_MUNDO);
-        cacheJugMundo = await r.json();
-    }
-    return cacheJugMundo;
-}
-
-async function ensureCardsLoaded() {
-    if (allCards.length) return allCards;
-    const r1 = await fetch(API_COMUNES);
-    const r2 = await fetch(API_ALTAS);
-    const d1 = await r1.json();
-    const d2 = await r2.json();
-    allCards = [...d1, ...d2];
-    return allCards;
-}
-
 // ====== Clubes locales (clubes.js) ======
 async function pickClub(list, tipo) {
     const disponibles = list.filter(c => !state.usedWords.has(c.nombre));
@@ -228,53 +184,23 @@ async function pickClub(list, tipo) {
     return true;
 }
 
-// ====== Helpers: pick desde APIs (solo jugadores) ======
-async function pickFromApi(type) {
-    let data;
-    if (type === 'jug-arg') {
-        data = await ensureJugArg();
-    } else if (type === 'jug-mundo') {
-        data = await ensureJugMundo();
-    } else {
-        return false;
-    }
-
-    if (!Array.isArray(data) || data.length === 0) {
-        alert('No hay datos en la API seleccionada.');
-        return false;
-    }
-
-    const disponibles = data.filter(item => !state.usedWords.has(item.nombre));
-    const pool = disponibles.length ? disponibles : data;
+// ====== Datos locales (datos.js) ======
+function pickLocal(list, tipo) {
+    const disponibles = list.filter(c => !state.usedWords.has(c.nombre));
+    const pool = disponibles.length ? disponibles : list;
     const elegido = choice(pool);
-    const nombre = elegido.nombre || elegido.name || 'Sin nombre';
-    const imagen = elegido.imagen || elegido.image || '';
-
-    state.currentWord = { tipo: type, nombre, imagen };
-    state.usedWords.add(nombre);
+    state.currentWord = { tipo, nombre: elegido.nombre, imagen: elegido.imagen || "" };
+    state.usedWords.add(elegido.nombre);
     save();
     return true;
 }
 
-async function pickFromClashApi() {
-    const data = await ensureCardsLoaded();
-    if (!Array.isArray(data) || data.length === 0) {
-        alert('No hay cartas en la API de Clash Royale.');
-        return false;
-    }
-
-    const disponibles = data.filter(c => !state.usedWords.has(c.name));
-    const pool = disponibles.length ? disponibles : data;
+function pickClashCard() {
+    const disponibles = CARTAS_CLASH.filter(c => !state.usedWords.has(c.nombre));
+    const pool = disponibles.length ? disponibles : CARTAS_CLASH;
     const elegido = choice(pool);
-    const nombre = elegido.name || 'Carta';
-    const imagen = elegido.imagen || elegido.image || '';
-
-    state.currentWord = {
-        tipo: 'cr-card',
-        nombre,
-        imagen
-    };
-    state.usedWords.add(nombre);
+    state.currentWord = { tipo: "cr-card", nombre: elegido.nombre, imagen: elegido.imagen || "" };
+    state.usedWords.add(elegido.nombre);
     save();
     return true;
 }
@@ -289,7 +215,7 @@ async function pickWord() {
     const cats = Array.from(state.selectedCategories);
     const cat = choice(cats); // categoría elegida para esta ronda
 
-    // Categorías API
+    // Categorías con datos propios (clubes.js y datos.js)
     if (cat === "Clubes ARG") {
         return pickClub(CLUBES_ARG, 'club-arg');
     }
@@ -297,13 +223,13 @@ async function pickWord() {
         return pickClub(CLUBES_MUNDO, 'club-mundo');
     }
     if (cat === "Jugadores ARG") {
-        return await pickFromApi('jug-arg');
+        return pickLocal(JUGADORES_ARG, 'jug-arg');
     }
     if (cat === "Jugadores Mundo") {
-        return await pickFromApi('jug-mundo');
+        return pickLocal(JUGADORES_MUNDO, 'jug-mundo');
     }
     if (cat === "Clash Royale") {
-        return await pickFromClashApi();
+        return pickClashCard();
     }
 
     // Categorías con arrays (CESD, Leyendas, Países)
@@ -526,7 +452,7 @@ async function loadCards() {
     const grid = document.getElementById("cardsGrid");
     grid.innerHTML = `<p class="muted">Cargando cartas...</p>`;
     try {
-        await ensureCardsLoaded();
+        allCards = CARTAS_CLASH;
         renderCards(allCards);
     } catch (e) {
         console.error(e);

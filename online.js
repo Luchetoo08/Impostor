@@ -64,6 +64,28 @@ function resolverVotacion(alive, votes, impostorIds) {
     return { accused, wasImpostor, outcome, aliveAfter };
 }
 
+// Quiénes ganan cuando termina la partida (outcome 'crew' o 'impostors').
+function calcularGanadores(outcome, playerIds, impostorIds) {
+    if (outcome === 'crew') return playerIds.filter(u => !impostorIds.includes(u));
+    if (outcome === 'impostors') return impostorIds.slice();
+    return [];
+}
+
+// Suma una victoria a cada ganador.
+function sumarVictorias(scores, ganadores) {
+    const nuevo = { ...(scores || {}) };
+    ganadores.forEach(u => { nuevo[u] = (nuevo[u] || 0) + 1; });
+    return nuevo;
+}
+
+// Formato del temporizador: mm:ss
+function formatearTiempo(ms) {
+    const total = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
 function onlineConfigured() {
     return typeof firebase !== 'undefined'
         && typeof FIREBASE_CONFIG !== 'undefined'
@@ -98,6 +120,38 @@ function shuffleArr(arr) {
 
 function wordName(w) {
     return w && typeof w === 'object' ? (w.nombre || '') : String(w || '');
+}
+
+// ----- Sonidos (generados en el navegador, sin archivos) -----
+let audioCtx = null;
+function tono(freq, dur, tipo, vol, espera) {
+    try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const t0 = audioCtx.currentTime + (espera || 0);
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = tipo || 'square';
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(vol || 0.08, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g);
+        g.connect(audioCtx.destination);
+        o.start(t0);
+        o.stop(t0 + dur);
+    } catch (e) { /* sin audio: el juego sigue igual */ }
+}
+
+function sonar(nombre) {
+    if (nombre === 'expulsion') {
+        tono(220, 0.3, 'sawtooth', 0.1, 0);
+        tono(180, 0.3, 'sawtooth', 0.1, 0.3);
+        tono(120, 0.6, 'sawtooth', 0.12, 0.6);
+    }
+    if (nombre === 'fin') {
+        tono(523, 0.15, 'square', 0.08, 0);
+        tono(659, 0.15, 'square', 0.08, 0.15);
+        tono(784, 0.3, 'square', 0.08, 0.3);
+    }
 }
 
 // ----- Limpieza de salas viejas -----
@@ -301,10 +355,18 @@ async function iniciarRonda() {
     if (uids.length < 3) throw new Error('Mínimo 3 jugadores.');
     if (!cats.length) throw new Error('Elegí al menos una categoría.');
 
-    state.selectedCategories = new Set(cats);
-    const ok = await pickWord();
-    if (!ok) return;
-    const word = state.currentWord;
+    let word;
+    if (cats.includes('Personalizadas')) {
+        // Con "Personalizadas" la palabra sale solo de la lista que escribió el anfitrión.
+        const lista = $('#onlineCustom').value.split(/[\n,]/).map(p => p.trim()).filter(Boolean);
+        if (!lista.length) throw new Error('Escribí al menos una palabra personalizada.');
+        word = { tipo: 'custom', nombre: choice(lista), imagen: '' };
+    } else {
+        state.selectedCategories = new Set(cats);
+        const ok = await pickWord();
+        if (!ok) return;
+        word = state.currentWord;
+    }
 
     const n = Math.max(1, Math.min(r.impostors || 1, uids.length - 1));
     const impostorIds = shuffleArr(uids).slice(0, n);
@@ -353,7 +415,7 @@ async function cerrarVotacion() {
 
     const players = r.players || {};
     const nombreDe = u => (players[u] && players[u].name) || '?';
-    await online.roomRef.update({
+    const update = {
         alive: res.aliveAfter,
         votes: null,
         phase: 'result',
@@ -366,7 +428,12 @@ async function cerrarVotacion() {
             impostorNames: res.outcome === 'impostors' ? impostorIds.map(nombreDe) : null,
             aliveCount: Object.keys(res.aliveAfter).filter(u => res.aliveAfter[u]).length,
         },
-    });
+    };
+    if (res.outcome) {
+        const ganadores = calcularGanadores(res.outcome, Object.keys(players), impostorIds);
+        update.scores = sumarVictorias(r.scores, ganadores);
+    }
+    await online.roomRef.update(update);
 }
 
 // ----- Render -----
@@ -382,19 +449,24 @@ function renderOnline() {
     const etiqueta = u => (online.presenceLoaded && !pres[u]) ? ' <span class="muted">(desconectado)</span>' : '';
     const host = online.isHost;
     const esperando = '<p class="muted">Esperando al anfitrión…</p>';
+    $('#onlineCustom').classList.toggle('hidden', !(host && r.phase === 'lobby' && (r.categories || []).includes('Personalizadas')));
     let html = '';
 
     if (r.phase === 'lobby') {
         const lista = Object.keys(players).map(u => `<span class="pill">${nombreDe(u)}${etiqueta(u)}</span>`).join(' ');
         const cats = (r.categories || []);
-        const catBtns = Object.keys(wordPools).map(c => {
+        const catBtns = [...Object.keys(wordPools), 'Personalizadas'].map(c => {
             const sel = cats.includes(c) ? ' selected' : '';
             return `<button class="btn ghost selectable${sel}" data-action="toggleCat" data-value="${escapeHtml(c)}" ${host ? '' : 'disabled'}>${escapeHtml(c)}</button>`;
         }).join(' ');
         const imp = [1, 2, 3].map(n => `<button class="btn ghost${(r.impostors || 1) === n ? ' selected' : ''}" data-action="setImp" data-value="${n}" ${host ? '' : 'disabled'}>${n}</button>`).join(' ');
+        const marcador = Object.keys(players)
+            .filter(u => (r.scores || {})[u])
+            .map(u => `<span class="chip">${nombreDe(u)}: ${r.scores[u]} 🏆</span>`).join(' ');
         html = `
             <h3 class="title">Jugadores (${Object.keys(players).length})</h3>
             <div class="players">${lista}</div>
+            ${marcador ? `<div class="spacer"></div><div class="row">${marcador}</div>` : ''}
             <div class="spacer"></div>
             <h3 class="title">Categorías</h3>
             <div class="row">${catBtns}</div>
@@ -428,10 +500,14 @@ function renderOnline() {
     }
 
     else if (r.phase === 'discuss') {
+        const tiempo = r.timerEnd
+            ? `<div class="big" id="timerTxt">${formatearTiempo(r.timerEnd - Date.now())}</div>`
+            : '';
         html = `<h2 class="title">¡A debatir!</h2>
             <p class="muted">Hablen 1–3 minutos. Cuando estén listos, pasen a votar.</p>
+            ${tiempo}
             <div class="spacer"></div>
-            ${host ? '<button class="btn primary" data-action="vote">🗳️ Ir a votar</button>' : esperando}`;
+            ${host ? `${r.timerEnd ? '' : '<button class="btn ghost" data-action="timer">⏱️ Empezar 2 minutos</button> '}<button class="btn primary" data-action="vote">🗳️ Ir a votar</button>` : esperando}`;
     }
 
     else if (r.phase === 'vote') {
@@ -464,21 +540,29 @@ function renderOnline() {
 
     else if (r.phase === 'result') {
         const res = r.result || {};
+        if (online.sonadoRonda !== r.round) {
+            online.sonadoRonda = r.round;
+            sonar(res.accused ? 'expulsion' : 'fin');
+        }
         let titulo;
         if (!res.accused) {
             titulo = '<div class="big">Nadie fue expulsado</div>';
         } else {
             const clase = res.wasImpostor ? 'impostor-reveal' : '';
             const veredicto = res.wasImpostor ? 'Era el IMPOSTOR.' : 'No era el impostor.';
-            titulo = `<div class="notice ${clase}"><div class="big">${escapeHtml(res.accusedName || '')} fue expulsado</div><p>${veredicto}</p></div>`;
+            titulo = `<div class="notice expulsion-anim ${clase}"><div class="big">${escapeHtml(res.accusedName || '')} fue expulsado</div><p>${veredicto}</p></div>`;
         }
         let fin = '';
         if (res.outcome === 'crew') fin = '<p><strong>🏆 Ganan los tripulantes</strong></p>';
         if (res.outcome === 'impostors') fin = `<p><strong>🏴 Ganan los impostores</strong></p><p class="muted">Impostores: ${(res.impostorNames || []).map(escapeHtml).join(', ')}</p>`;
         const palabra = res.outcome && res.word ? `<p class="muted">Palabra de la ronda:</p><div class="big">${escapeHtml(res.word)}</div>` : '';
+        const marcador = Object.keys(players)
+            .filter(u => (r.scores || {})[u])
+            .map(u => `<span class="chip">${nombreDe(u)}: ${r.scores[u]} 🏆</span>`).join(' ');
         html = `${titulo}
             <div class="spacer"></div>
             ${palabra}
+            ${marcador ? `<div class="row">${marcador}</div><div class="spacer"></div>` : ''}
             ${fin}
             <div class="spacer"></div>
             ${host ? (res.outcome
@@ -524,8 +608,9 @@ function bindOnline() {
             setImp: () => r.update({ impostors: parseInt(v, 10) }),
             start: () => runOnline(iniciarRonda),
             show: () => { online.revealed = true; renderOnline(); },
-            discuss: () => r.update({ phase: 'discuss' }),
-            vote: () => r.update({ phase: 'vote', votes: null }),
+            discuss: () => r.update({ phase: 'discuss', timerEnd: null }),
+            timer: () => r.update({ timerEnd: Date.now() + 120000 }),
+            vote: () => r.update({ phase: 'vote', votes: null, timerEnd: null }),
             pick: () => { online.pending = v; renderOnline(); },
             confirm: () => runOnline(confirmarVoto),
             lobby: () => r.update({ phase: 'lobby', alive: null, result: null, votes: null }),
@@ -542,5 +627,17 @@ async function runOnline(fn) {
         alert(err.message || String(err));
     }
 }
+
+setInterval(() => {
+    const r = online.room;
+    if (!r || r.phase !== 'discuss' || !r.timerEnd) return;
+    const restante = r.timerEnd - Date.now();
+    const el = document.getElementById('timerTxt');
+    if (el) el.textContent = formatearTiempo(restante);
+    if (restante <= 0 && online.finSonadoPara !== r.timerEnd) {
+        online.finSonadoPara = r.timerEnd;
+        sonar('fin');
+    }
+}, 1000);
 
 bindOnline();

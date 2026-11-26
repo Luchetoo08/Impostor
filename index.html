@@ -205,6 +205,7 @@
               <button class="btn ghost" id="onlineLeave">Salir de la sala</button>
             </div>
             <div class="spacer"></div>
+            <textarea id="onlineCustom" class="hidden" rows="4" placeholder="Una palabra por línea (o separadas por coma)" style="width:100%;margin-bottom:12px;"></textarea>
             <div id="onlineBody"></div>
           </div>
         </div>
@@ -215,7 +216,7 @@
     <section id="screen-cards" class="hidden">
       <div class="card">
         <div class="content">
-          <h2 class="title">Cartas Clash Royale (MockAPI)</h2>
+          <h2 class="title">Cartas Clash Royale</h2>
           <p class="muted">Se muestran cartas desde tus endpoints <code>comunes</code> y <code>cartas2</code>.</p>
           <div class="spacer"></div>
           <div class="cards-toolbar">
@@ -242,6 +243,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script src="firebase-config.js"></script>
+  <script src="datos.js"></script>
   <script src="clubes.js"></script>
   <script src="script.js"></script>
   <script src="online.js"></script>
