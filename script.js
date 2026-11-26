@@ -1,13 +1,13 @@
 // ====== Palabras (categorías) ======
 const wordPools = {
-    "Clubes ARG": [],       // API
-    "Clubes Mundo": [],     // API
+    "Clubes ARG": CLUBES_ARG.map(c => c.nombre),     // local (clubes.js)
+    "Clubes Mundo": CLUBES_MUNDO.map(c => c.nombre), // local (clubes.js)
     "Jugadores ARG": [],    // API
     "Jugadores Mundo": [],  // API
     "Clash Royale": [],     // API (cartas)
     "CESD": [
-        "Lucho", "Pedro", "Spalletti", "Luana", "Francisco", "Lucas", "Tiziano", "Enzo", "Santiago", "Uriel", "Guada", "Uma", "Aileen", "Sofia Storero", "Genaro", "Joaquin", "Bruno Farias", "Ursula", "Camila 3ro", "Guada 3ro", "Mechi", "Facu Ortiz", "Dario", "Fede Torre", "Oriana", "Mariano", "Jorge Flores", "Soledad Rolfo", "Julieta Zaragoza", "Carolina Orellano", "Franco Almada", "Franco García", "Veronica Schulthess", "Laura Geric", "Laura Ingrassia", "Cristian Soloa", "Claudia Pedri", "Carolina Companys", "Mariana Menzaghi", "Mariana Rodriguez", "Gala", "Agostina", "Carla", "Montse", "Azul", "Carro", "Susan", "Gaby Pucheta", "Marcos Gómez", "Alejandra Moreno", "David Toscano", "Denis Molina", "Gonzalo", "Isabella 4to", "Juan Pablo Cicaré"
-    ],
+        "Lucho", "Pedro", "Spalletti", "Luana", "Rulo", "Lucas", "Tiziano", "Fantoche", "Santiago", "Uriel", "Guada", "Uma", "Aileen", "Sofia Storero", "Genaro", "Joaquin", "Bruno Farias", "Ursula", "Camila", "Oriana", "Mariano", "Jorge Flores", "Soledad Rolfo", "Julieta Zaragoza", "Carolina Orellano", "Franco García", "Veronica Schulthess", "Laura Geric", "Cristian Soloa", "Claudia Pedri", "Carolina Companys", "Mariana Menzaghi", "Mariana Rodriguez", "Gala", "Agostina", "Carla", "Montse", "Azul", "Susan", "Gaby Pucheta", "Marcos Gómez", "David Toscano", "Denis Molina", "Gonzalo", "Isabella", "Carro", "Hernan", "Anahi", "Cristian Lujan", "Devoto", "Totoo", "Natan", "Ben 10", "Dasha", "Feli Sosa", "Leche Garcia", "Sofi Acuña", "Marion Raices", "Maximo Diaz", "Mechi Enguerre"
+        ],
     "Leyendas": [
         "Maradona", "Pelé", "Zidane", "Ronaldinho", "Ronaldo Nazário", "Cruyff", "Beckenbauer", "Maldini", "Xavi", "Iniesta", "Henry", "Baggio", "Figo", "Romário", "Shevchenko", "Rooney", "Ibrahimović", "Roberto Carlos", "Cafu", "Totti",
         "Nedvěd", "Gattuso", "Pirlo", "Kaká", "Eto'o", "Cannavaro", "Del Piero", "Stoichkov", "Van Basten", "Platini"
@@ -42,7 +42,7 @@ const $ = sel => document.querySelector(sel);
 const randInt = n => Math.floor(Math.random() * n);
 const choice = arr => arr[Math.floor(Math.random() * arr.length)];
 const genRoom = () => Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[randInt(32)]).join('');
-const escapeHtml = str => String(str).replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", "&gt;": ">", "\"": "&quot;", "'": "&#39;" }[s]));
+const escapeHtml = str => String(str).replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[s]));
 function getImpostorNames() { return state.impostorIdxs.map(i => state.players[i]).filter(Boolean); }
 
 const save = () => localStorage.setItem('impostor-lite', JSON.stringify({ players: state.players, used: [...state.usedWords] }));
@@ -57,7 +57,7 @@ const load = () => {
 // ====== Navegación / Render ======
 function show(id) {
     ["#screen-menu", "#screen-lobby", "#screen-reveal", "#screen-discuss",
-        "#screen-vote", "#screen-results", "#screen-cards"
+        "#screen-vote", "#screen-results", "#screen-cards", "#screen-online"
     ].forEach(
         s => $(s).classList.add('hidden')
     );
@@ -146,8 +146,6 @@ function renderCategories() {
         el.dataset.cat = cat;
         let extra;
         if (
-            cat === "Clubes ARG" ||
-            cat === "Clubes Mundo" ||
             cat === "Jugadores ARG" ||
             cat === "Jugadores Mundo" ||
             cat === "Clash Royale"
@@ -163,7 +161,7 @@ function renderCategories() {
 }
 
 function updateStartButton() {
-    const ok = state.players.length >= 3 && state.selectedCategories.size > 0 && !!state.currentWord;
+    const ok = state.players.length >= 3 && state.selectedCategories.size > 0;
     const btn = $('#startRound');
     if (btn) btn.disabled = !ok;
 }
@@ -183,34 +181,16 @@ function updateRoundBanner() {
 }
 
 // ====== APIs ======
-const API_CLUBES_ARG = "https://6918a60a21a963594870c317.mockapi.io/clubesarg";
-const API_CLUBES_MUNDO = "https://6918a60a21a963594870c317.mockapi.io/clubesmundo";
 const API_JUG_ARG = "https://691930719ccba073ee9257b2.mockapi.io/jugadoresarg";
 const API_JUG_MUNDO = "https://691930719ccba073ee9257b2.mockapi.io/jugadoresmundo";
 
 const API_COMUNES = "https://6917a7c721a96359486d94bb.mockapi.io/comunes";
 const API_ALTAS = "https://6917a7c721a96359486d94bb.mockapi.io/cartas2";
 
-let cacheClubesArg = null;
-let cacheClubesMundo = null;
 let cacheJugArg = null;
 let cacheJugMundo = null;
 let allCards = [];
 
-async function ensureClubesArg() {
-    if (!cacheClubesArg) {
-        const r = await fetch(API_CLUBES_ARG);
-        cacheClubesArg = await r.json();
-    }
-    return cacheClubesArg;
-}
-async function ensureClubesMundo() {
-    if (!cacheClubesMundo) {
-        const r = await fetch(API_CLUBES_MUNDO);
-        cacheClubesMundo = await r.json();
-    }
-    return cacheClubesMundo;
-}
 async function ensureJugArg() {
     if (!cacheJugArg) {
         const r = await fetch(API_JUG_ARG);
@@ -236,14 +216,22 @@ async function ensureCardsLoaded() {
     return allCards;
 }
 
-// ====== Helpers: pick desde APIs ======
+// ====== Clubes locales (clubes.js) ======
+async function pickClub(list, tipo) {
+    const disponibles = list.filter(c => !state.usedWords.has(c.nombre));
+    const pool = disponibles.length ? disponibles : list;
+    const elegido = choice(pool);
+    const imagen = elegido.escudo || await getEscudo(elegido.busqueda);
+    state.currentWord = { tipo, nombre: elegido.nombre, imagen };
+    state.usedWords.add(elegido.nombre);
+    save();
+    return true;
+}
+
+// ====== Helpers: pick desde APIs (solo jugadores) ======
 async function pickFromApi(type) {
     let data;
-    if (type === 'club-arg') {
-        data = await ensureClubesArg();
-    } else if (type === 'club-mundo') {
-        data = await ensureClubesMundo();
-    } else if (type === 'jug-arg') {
+    if (type === 'jug-arg') {
         data = await ensureJugArg();
     } else if (type === 'jug-mundo') {
         data = await ensureJugMundo();
@@ -303,10 +291,10 @@ async function pickWord() {
 
     // Categorías API
     if (cat === "Clubes ARG") {
-        return await pickFromApi('club-arg');
+        return pickClub(CLUBES_ARG, 'club-arg');
     }
     if (cat === "Clubes Mundo") {
-        return await pickFromApi('club-mundo');
+        return pickClub(CLUBES_MUNDO, 'club-mundo');
     }
     if (cat === "Jugadores ARG") {
         return await pickFromApi('jug-arg');
@@ -628,22 +616,12 @@ document.querySelectorAll('input[name="impostors"]').forEach(r => {
     });
 });
 
-$('#btnShuffle').addEventListener('click', async () => {
-    if (state.selectedCategories.size === 0) { alert('Elegí al menos una categoría.'); return; }
-    const ok = await pickWord();
-    if (ok) {
-        updateStartButton();
-        alert('Palabra elegida para la ronda.');
-    }
-});
-
 $('#startRound').addEventListener('click', async () => {
     if (!(state.players.length >= 3)) { alert('Mínimo 3 jugadores.'); return; }
     if (state.selectedCategories.size === 0) { alert('Seleccioná categorías.'); return; }
-    if (!state.currentWord) {
-        const ok = await pickWord();
-        if (!ok) return;
-    }
+    // La palabra se elige en cada ronda
+    const ok = await pickWord();
+    if (!ok) return;
     startRound();
 });
 
@@ -665,7 +643,7 @@ $('#btnShow').addEventListener('click', () => {
             else if (tipo === 'cr-card') label = 'Tu carta es';
 
             const img = imagen
-                ? `<img src="${imagen}" alt="${escapeHtml(nombre)}" style="width:120px;height:120px;object-fit:contain;display:block;margin:0 auto 8px;">`
+                ? `<img src="${escapeHtml(imagen)}" onerror="this.style.display='none'" alt="${escapeHtml(nombre)}" style="width:120px;height:120px;object-fit:contain;display:block;margin:0 auto 8px;">`
                 : '';
 
             text = `
@@ -698,12 +676,6 @@ $('#playAgain').addEventListener('click', async () => {
     if (ok) startRound();
 });
 $('#toLobby').addEventListener('click', () => { show('#screen-lobby'); updateStartButton(); });
-
-// Navegación a cartas
-document.getElementById('btnOpenCards').addEventListener('click', () => {
-    show('#screen-cards');
-    loadCards();
-});
 
 document.getElementById('backFromCards').addEventListener('click', () => {
     show('#screen-menu');
