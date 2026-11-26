@@ -12,6 +12,7 @@ const wordPools = {
         "Maradona", "Pelé", "Zidane", "Ronaldinho", "Ronaldo Nazário", "Cruyff", "Beckenbauer", "Maldini", "Xavi", "Iniesta", "Henry", "Baggio", "Figo", "Romário", "Shevchenko", "Rooney", "Ibrahimović", "Roberto Carlos", "Cafu", "Totti",
         "Nedvěd", "Gattuso", "Pirlo", "Kaká", "Eto'o", "Cannavaro", "Del Piero", "Stoichkov", "Van Basten", "Platini"
     ],
+    "Comidas ARG": COMIDAS_ARG.map(c => c),
     "Países": [
         "Estados Unidos", "China", "India", "Brasil", "Rusia", "Reino Unido", "Francia", "Alemania", "Italia", "España",
         "Canadá", "México", "Japón", "Corea del Sur", "Australia", "Argentina", "Chile", "Colombia", "Perú", "Uruguay",
@@ -680,8 +681,8 @@ $('#btnSound').addEventListener('click', () => {
 actualizarBotonSonido();
 
 // ----- Temas de color -----
-const TEMAS = ["rojo", "ambar", "azul", "verde", "morado"];
-const NOMBRES_TEMA = { rojo: "Rojo", ambar: "Ámbar", azul: "Azul", verde: "Verde", morado: "Morado" };
+const TEMAS = ["rojo", "ambar", "azul", "verde", "morado", "claro"];
+const NOMBRES_TEMA = { rojo: "Rojo", ambar: "Ámbar", azul: "Azul", verde: "Verde", morado: "Morado", claro: "Claro" };
 
 function aplicarTema(nombre) {
     const tema = TEMAS.includes(nombre) ? nombre : "rojo";
@@ -703,6 +704,43 @@ aplicarTema(localStorage.getItem("impostor-tema") || "rojo");
 // ----- Ventana de reglas -----
 document.getElementById("btnReglas").addEventListener("click", () => document.getElementById("modalReglas").classList.remove("hidden"));
 document.getElementById("cerrarReglas").addEventListener("click", () => document.getElementById("modalReglas").classList.add("hidden"));
+
+// ----- Tipografía elegible -----
+const FUENTES = { espia: "Espía", moderna: "Moderna", clasica: "Clásica" };
+
+function aplicarFuente(nombre) {
+    const fuente = FUENTES[nombre] ? nombre : "espia";
+    if (fuente === "espia") document.documentElement.removeAttribute("data-fuente");
+    else document.documentElement.setAttribute("data-fuente", fuente);
+    const b = document.getElementById("btnFuente");
+    if (b) b.textContent = "Aa " + FUENTES[fuente];
+    return fuente;
+}
+
+document.getElementById("btnFuente").addEventListener("click", () => {
+    const claves = Object.keys(FUENTES);
+    const actual = localStorage.getItem("impostor-fuente") || "espia";
+    const siguiente = claves[(claves.indexOf(actual) + 1) % claves.length];
+    localStorage.setItem("impostor-fuente", siguiente);
+    aplicarFuente(siguiente);
+});
+aplicarFuente(localStorage.getItem("impostor-fuente") || "espia");
+
+// ----- Pantalla de carga -----
+(function pantallaDeCarga() {
+    const mensajes = ["Repartiendo roles…", "Buscando al impostor…", "Mezclando palabras…", "Afilando sospechas…"];
+    const el = document.getElementById("cargandoMsg");
+    const caja = document.getElementById("cargando");
+    if (!el || !caja) return;
+    let i = 0;
+    const cambiar = setInterval(() => { i = (i + 1) % mensajes.length; el.textContent = mensajes[i]; }, 450);
+    const ocultar = () => {
+        clearInterval(cambiar);
+        caja.classList.add("fuera");
+        setTimeout(() => caja.remove(), 600);
+    };
+    window.addEventListener("load", () => setTimeout(ocultar, 900));
+})();
 
 // init
 load();

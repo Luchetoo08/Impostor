@@ -28,6 +28,10 @@ const online = {
     presRef: null,
     connRef: null,
     connHandler: null,
+    chatRef: null,
+    chatHandler: null,
+    reacRef: null,
+    reacHandler: null,
 };
 
 const SALAS_KEY = 'impostor-salas';
@@ -226,6 +230,7 @@ function attachRoom(code) {
     online.roomHandler = s => onRoom(s.val());
     online.roomRef.on('value', online.roomHandler);
     iniciarPresencia();
+    iniciarSocial();
 
     $('#onlineEntry').classList.add('hidden');
     $('#onlineRoom').classList.remove('hidden');
@@ -263,6 +268,7 @@ function stopOnline() {
     if (online.presenceRef && online.presenceHandler) online.presenceRef.off('value', online.presenceHandler);
     if (online.presRef) online.presRef.remove().catch(() => {});
     if (online.hostTimer) clearTimeout(online.hostTimer);
+    pararSocial();
 
     online.roomRef = null;
     online.roomHandler = null;
@@ -299,6 +305,11 @@ function onRoom(room) {
     if (!room) {
         sessionStorage.removeItem(SESION_KEY);
         alert('La sala se cerró.');
+        leaveOnline();
+        return;
+    }
+    if (room.players && !room.players[online.uid] && room.phase === 'lobby') {
+        alert('El anfitrión te sacó de la sala.');
         leaveOnline();
         return;
     }
@@ -469,7 +480,7 @@ function renderOnline() {
     let html = '';
 
     if (r.phase === 'lobby') {
-        const lista = Object.keys(players).map(u => `<span class="pill">${nombreDe(u)}${etiqueta(u)}</span>`).join(' ');
+        const lista = Object.keys(players).map(u => `<span class="pill">${nombreDe(u)}${etiqueta(u)}${host && u !== me ? ` <button class="btn ghost" data-action="kick" data-value="${u}" style="min-height:0;padding:0 6px">✖</button>` : ''}</span>`).join(' ');
         const cats = (r.categories || []);
         const catBtns = [...Object.keys(wordPools), 'Personalizadas'].map(c => {
             const sel = cats.includes(c) ? ' selected' : '';
@@ -531,7 +542,8 @@ function renderOnline() {
         const mio = votos[me];
         const vivos = Object.keys(alive).filter(u => alive[u]);
         const confirmados = vivos.filter(u => votos[u] && votos[u].confirmed).length;
-        const progreso = `<p class="muted">Confirmaron ${confirmados} de ${vivos.length}</p>`;
+        const pct = vivos.length ? Math.round(100 * confirmados / vivos.length) : 0;
+        const progreso = `<p class="muted">Confirmaron ${confirmados} de ${vivos.length}</p><div class="barra"><div style="width:${pct}%"></div></div>`;
 
         if (!alive[me]) {
             html = `<p>Ya no estás en la partida. Esperá a que termine la votación.</p>${progreso}`;
@@ -587,7 +599,62 @@ function renderOnline() {
                 : esperando}`;
     }
 
+    const espectador = !!r.alive && r.phase !== 'lobby' && alive[me] === false;
+    if (espectador) html = '<div class="notice">👀 Modo espectador: ya no votás, pero podés seguir el chat y reaccionar.</div><div class="spacer"></div>' + html;
     body.innerHTML = html;
+}
+
+// ----- Chat y reacciones -----
+const REACCIONES = ['👍', '😂', '😱', '🤔', '🎯'];
+
+function iniciarSocial() {
+    online.chatRef = online.roomRef.child('chat').limitToLast(50);
+    online.chatHandler = s => renderChat(s.val());
+    online.chatRef.on('value', online.chatHandler);
+    online.reacRef = online.roomRef.child('reacciones').limitToLast(12);
+    online.reacHandler = s => renderReacciones(s.val());
+    online.reacRef.on('value', online.reacHandler);
+    $('#onlineSocial').classList.remove('hidden');
+}
+
+function pararSocial() {
+    if (online.chatRef && online.chatHandler) online.chatRef.off('value', online.chatHandler);
+    if (online.reacRef && online.reacHandler) online.reacRef.off('value', online.reacHandler);
+    online.chatRef = null;
+    online.chatHandler = null;
+    online.reacRef = null;
+    online.reacHandler = null;
+    $('#onlineSocial').classList.add('hidden');
+}
+
+function renderChat(datos) {
+    const box = document.getElementById('chatMensajes');
+    if (!box) return;
+    const lista = Object.values(datos || {}).sort((a, b) => (a.at || 0) - (b.at || 0));
+    box.innerHTML = lista.map(m => `<div><strong>${escapeHtml(m.n || '?')}:</strong> ${escapeHtml(m.t || '')}</div>`).join('')
+        || '<span class="muted">Sin mensajes todavía.</span>';
+    box.scrollTop = box.scrollHeight;
+}
+
+function renderReacciones(datos) {
+    const box = document.getElementById('reaccionesVivas');
+    if (!box) return;
+    const ahora = Date.now();
+    const recientes = Object.values(datos || {}).filter(x => ahora - (x.t || 0) < 15000).slice(-6);
+    box.innerHTML = recientes.map(x => `<span class="chip">${escapeHtml(x.n || '?')} ${escapeHtml(x.e || '')}</span>`).join(' ');
+}
+
+function enviarReaccion(e) {
+    if (!online.roomRef) return;
+    online.roomRef.child('reacciones').push({ u: online.uid, n: online.name, e, t: Date.now() });
+}
+
+function enviarChat() {
+    const input = document.getElementById('chatTexto');
+    const texto = (input.value || '').trim();
+    if (!texto || !online.roomRef) return;
+    online.roomRef.child('chat').push({ u: online.uid, n: online.name, t: texto, at: Date.now() });
+    input.value = '';
 }
 
 // ----- Eventos -----
@@ -610,6 +677,20 @@ function bindOnline() {
         return unirseSala(code, nombre);
     }));
 
+    document.getElementById('reacciones').innerHTML = REACCIONES.map(e => `<button class="btn ghost" data-emoji="${e}">${e}</button>`).join(' ');
+    document.getElementById('reacciones').addEventListener('click', ev => {
+        const b = ev.target.closest('[data-emoji]');
+        if (b) enviarReaccion(b.dataset.emoji);
+    });
+    document.getElementById('chatEnviar').addEventListener('click', enviarChat);
+    document.getElementById('chatTexto').addEventListener('keydown', ev => { if (ev.key === 'Enter') enviarChat(); });
+    document.getElementById('onlineCopy').addEventListener('click', async () => {
+        if (!online.code) return;
+        const link = location.origin + location.pathname + '?sala=' + online.code;
+        try { await navigator.clipboard.writeText(link); alert('Link copiado:\n' + link); }
+        catch (e) { prompt('Copiá este link:', link); }
+    });
+
     $('#onlineBody').addEventListener('click', e => {
         const btn = e.target.closest('[data-action]');
         if (!btn || btn.disabled) return;
@@ -629,6 +710,7 @@ function bindOnline() {
             vote: () => r.update({ phase: 'vote', votes: null, timerEnd: null }),
             pick: () => { online.pending = v; renderOnline(); },
             confirm: () => runOnline(confirmarVoto),
+            kick: () => r.child('players/' + v).remove(),
             lobby: () => r.update({ phase: 'lobby', alive: null, result: null, votes: null }),
         };
         const fn = actions[btn.dataset.action];
@@ -646,6 +728,12 @@ async function runOnline(fn) {
 
 // Si la página se recarga, vuelve a entrar sola a la sala de esta pestaña.
 async function reconectarSiCorresponde() {
+    const param = new URLSearchParams(location.search).get('sala');
+    if (param) {
+        show('#screen-online');
+        $('#onlineCode').value = param.toUpperCase();
+        return;
+    }
     let guardado = null;
     try { guardado = JSON.parse(sessionStorage.getItem(SESION_KEY) || 'null'); } catch (e) { guardado = null; }
     if (!guardado || !onlineConfigured()) return;

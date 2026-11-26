@@ -1194,3 +1194,13 @@ const CARTAS_CLASH = [
   "imagen": "https://cdns3.royaleapi.com/cdn-cgi/image/w=150,h=180,format=auto/static/img/cards/v8-7d088998/goblinstein.png"
  }
 ];
+
+// Comidas argentinas (categoría propia)
+const COMIDAS_ARG = [
+    "Asado", "Empanada", "Milanesa", "Locro", "Humita", "Tamal", "Choripán", "Matambre",
+    "Mondongo", "Puchero", "Pizza a la piedra", "Fainá", "Chipá", "Alfajor", "Dulce de leche",
+    "Churros", "Facturas", "Medialunas", "Tarta de jamón y queso", "Sorrentinos", "Ñoquis",
+    "Milanesa napolitana", "Carbonada", "Guiso de lentejas", "Revuelto gramajo", "Sándwich de miga",
+    "Mate cocido", "Bondiola", "Morcilla", "Provoleta", "Chimichurri", "Vitel toné", "Torta frita",
+    "Pastafrola", "Budín de pan", "Flan con dulce de leche", "Garrapiñada", "Pionono", "Sopa paraguaya"
+];
