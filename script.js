@@ -700,6 +700,10 @@ document.getElementById("btnTheme").addEventListener("click", () => {
 });
 aplicarTema(localStorage.getItem("impostor-tema") || "rojo");
 
+// ----- Ventana de reglas -----
+document.getElementById("btnReglas").addEventListener("click", () => document.getElementById("modalReglas").classList.remove("hidden"));
+document.getElementById("cerrarReglas").addEventListener("click", () => document.getElementById("modalReglas").classList.add("hidden"));
+
 // init
 load();
 renderCategories();

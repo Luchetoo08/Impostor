@@ -507,3 +507,27 @@ html[data-theme="ambar"] { --accent: #e0a526; --accent-rgb: 224, 165, 38; --acce
 html[data-theme="azul"] { --accent: #2f80ed; --accent-rgb: 47, 128, 237; --accent-hover: #4a92f5; --accent-soft: rgba(47, 128, 237, .18); --warn: #2f80ed; }
 html[data-theme="verde"] { --accent: #22a06b; --accent-rgb: 34, 160, 107; --accent-hover: #2fb47c; --accent-soft: rgba(34, 160, 107, .18); --warn: #22a06b; }
 html[data-theme="morado"] { --accent: #a855f7; --accent-rgb: 168, 85, 247; --accent-hover: #b76cf8; --accent-soft: rgba(168, 85, 247, .18); --warn: #a855f7; }
+
+/* ===== Ventana de reglas ===== */
+.modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, .7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+}
+.modal-card {
+    max-width: 480px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--accent);
+    border-radius: 6px;
+    padding: 22px;
+    box-shadow: var(--shadow);
+}
